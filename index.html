@@ -1002,9 +1002,9 @@ async function xlsxOut(){
 function closeSheet(){ $('#sheetRoot').innerHTML = ''; }
 function openSheet(html){ $('#sheetRoot').innerHTML = `<div class="sheet-bg" data-act="sheetBg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; }
 let askFn = null;
-function ask(title, body, ok, fn, danger){
+function ask(title, body, ok, fn, danger, cancel){
   askFn = fn;
-  openSheet(`<h3>${esc(title)}</h3><p class="muted">${body}</p><div class="row" style="margin-top:16px"><button class="btn sub" style="flex:1" data-act="close">やめる</button><button class="btn ${danger ? 'warn' : ''}" style="flex:1" data-act="askOk">${esc(ok)}</button></div>`);
+  openSheet(`<h3>${esc(title)}</h3><p class="muted">${body}</p><div class="row" style="margin-top:16px"><button class="btn sub" style="flex:1" data-act="close">${esc(cancel || 'キャンセル')}</button><button class="btn ${danger ? 'warn' : ''}" style="flex:1" data-act="askOk">${esc(ok)}</button></div>`);
 }
 function poolOf(s){
   const p = DB.packs[s.pid];
@@ -1195,8 +1195,8 @@ document.addEventListener('click', e => {
   if(a === 'rate') return rate(el.dataset.k);
   if(a === 'quit'){
     if(!Q.res.length){ Q = null; tab = 'home'; render(); return; }
-    if(Q.test) return ask('ここでやめる？', '途中でやめると、今回の得点は<b>記録されません</b>（全問を最後まで解いた回だけが最高得点の対象です）。', 'やめる', () => finish(), true);
-    return ask('ここでやめる？', `${Q.res.length}問ぶんの結果は保存されます。`, 'やめて結果を見る', () => finish());
+    if(Q.test) return ask('ここで中断する？', '途中で中断すると、今回の得点は<b>記録されません</b>（全問を最後まで解いた回だけが最高得点の対象です）。', '中断して終わる', () => finish(), true, '問題にもどる');
+    return ask('ここで中断する？', `${Q.res.length}問ぶんの結果は保存されます。`, '中断して結果を見る', () => finish(), false, '問題にもどる');
   }
   if(a === 'retryCheck'){
     const p = DB.packs[LAST.pid]; if(!p) return;
