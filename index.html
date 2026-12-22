@@ -798,7 +798,8 @@ function viewHelp(){
 </ol></div>
     <div class="card"><h3>先生向け：配布から評価まで</h3><ol>
       <li><b>問題を作る</b>：Claudeに頼むか、下のフォーマットで作成。<code>theme</code> に編（cell / gene / body / forest）を書くと、その編のデザインになります。</li>
-      <li><b>配布する</b>：Teamsの課題を作り、「参考資料」に問題集ファイル（.json）と、このアプリのリンクを添付。生徒が追加すると、ホームはその編のデザインに切りかわります。</li>
+      <li><b>配布する（おすすめ：リンク）</b>：問題集ファイル（.json）を、このアプリと同じGitHubの置き場所にアップロードしておき、<code>アプリのURL?pack=ファイル名</code> のリンクをTeamsに貼ります。例：<code>https://ユーザー名.github.io/yontaku/?pack=seibutsu-kiso-1-1</code>。生徒がタップすると、よんたくが開いて問題集が自動で追加されます。<code>?pack=a,b</code> のようにカンマでつなぐと複数まとめて追加できます。</li>
+      <li><b>配布する（ファイル）</b>：Teamsの課題の「参考資料」に問題集ファイルを添付し、生徒が「問題集」タブから追加する方法もあります。生徒が追加すると、ホームはその編のデザインに切りかわります。</li>
       <li><b>生徒が取り組む</b>：生徒は問題集を追加し、全問に何回でも挑戦。</li>
       <li><b>提出を受け取る</b>：生徒は提出ファイル（.txt）を課題に添付して「提出」。</li>
       <li><b>まとめる</b>：提出物をダウンロードし、「提出」タブの<b>先生用：提出物をまとめてExcelに</b>で選ぶ（複数ファイル・zipのままでOK）。一覧を確認して「Excelで出力」。</li></ol>
@@ -1240,12 +1241,44 @@ document.addEventListener('keydown', e => {
   else { const k = ['1','2','3','4'].indexOf(e.key); if(k >= 0) rate(RT[k].k); }
 });
 
+/* ---------- リンクから問題集を追加（?pack=名前） ---------- */
+async function linkImport(){
+  let names = [];
+  try{ names = new URLSearchParams(location.search).getAll('pack').flatMap(s => s.split(',')).map(s => s.trim()).filter(Boolean); }catch(e){}
+  if(!names.length || !/^https?:$/.test(location.protocol)) return;
+  try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
+  const done = [], bad = [];
+  for(const raw of names.slice(0, 20)){
+    if(!/^[A-Za-z0-9_\-\/.]+$/.test(raw) || raw.includes('..') || raw.startsWith('/')){ bad.push(raw); continue; }
+    const file = /\.(json|csv|txt)$/i.test(raw) ? raw : raw + '.json';
+    const cands = file.includes('/') ? [file] : [file, 'packs/' + file];
+    let ok = false;
+    for(const c of cands){
+      try{
+        const res = await fetch(new URL(c, location.href), {cache:'no-store'});
+        if(!res.ok) continue;
+        const pack = parseText(await res.text(), raw);
+        const existed = install(pack);
+        done.push({pack, existed}); ok = true; break;
+      }catch(e){}
+    }
+    if(!ok) bad.push(raw);
+  }
+  if(done.length){ tab = 'home'; Q = null; render(); window.scrollTo(0, 0); }
+  const last = done[done.length - 1];
+  openSheet(`<h3>${done.length ? '問題集を追加しました' : '問題集を追加できませんでした'}</h3>
+    ${done.map(d => `<p style="margin:8px 0 0"><b>${esc(d.pack.title)}</b>（${d.pack.questions.length}問）${d.existed ? ' … 最新版に更新（記録はそのまま）' : ''}</p>`).join('')}
+    ${bad.length ? `<p class="err">見つからなかった問題集：${bad.map(esc).join('、')}<br>先生にリンクを確認してください。</p>` : ''}
+    <div class="row" style="margin-top:18px">${last ? `<button class="btn" style="flex:1" data-act="testStart" data-id="${esc(last.pack.id)}">さっそく始める</button>` : ''}<button class="btn sub" style="flex:1" data-act="close">閉じる</button></div>`);
+}
+
 /* ---------- 起動 ---------- */
 const local = loadLocal();
 if(local) DB = Object.assign(blank(), local);
 migrateLv();
 render();
 sync.init();
+linkImport();
 }
 </script>
 </body>
