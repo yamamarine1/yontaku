@@ -50,6 +50,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 .prog2{flex:1;height:40px}.prog2 svg{width:100%;height:40px;display:block}
 .pnote{margin:0 16px 4px;font-size:11px;color:var(--sub);text-align:center}
 .okic{margin-left:auto;display:flex;color:var(--deep)}
+.lockbar{height:10px;background:var(--mute);border-radius:99px;overflow:hidden;margin:12px 0 4px}.lockbar i{display:block;height:100%;background:var(--leaf);border-radius:99px}
 .dz-hint{margin:8px 0 0;font-size:13px;color:var(--sub);text-align:center}
 .dropzone{transition:background .15s,outline-color .15s;outline:3px dashed transparent;outline-offset:-3px}
 .dropzone.on{outline-color:var(--leaf);background:var(--soft)}
@@ -347,7 +348,7 @@ function normalizePack(obj, fname){
   if(errs.length) throw errs;
   const tc = Number(z2h((obj.test && obj.test.count) ?? obj.testCount ?? meta_tc(obj)));
   const test = {count: Number.isInteger(tc) && tc > 0 ? Math.min(tc, out.length) : Math.min(20, out.length)};
-  return {format:'yontaku/1', id, title, test, theme:normTheme(obj.theme), subject:String(obj.subject || ''), description:String(obj.description || ''), author:String(obj.author || ''), shuffle:obj.shuffle !== false, questions:out, installedAt:Date.now()};
+  return {format:'yontaku/1', id, title, test, theme:normTheme(obj.theme), passRate:normRate(obj.passRate ?? obj['提出ライン']), subject:String(obj.subject || ''), description:String(obj.description || ''), author:String(obj.author || ''), shuffle:obj.shuffle !== false, questions:out, installedAt:Date.now()};
 }
 
 function splitRows(t, d){
@@ -363,6 +364,7 @@ function splitRows(t, d){
   if(f !== '' || row.length){ row.push(f); rows.push(row); }
   return rows;
 }
+function normRate(v){ const n = Number(z2h(v ?? '').replace(/[%％]/g, '')); return Number.isFinite(n) && n >= 0 && n <= 100 && String(v ?? '').trim() !== '' ? n : 60; }
 function normTheme(v){
   const s = z2h(v || '').toLowerCase();
   if(THEME_IDS.includes(s)) return s;
@@ -372,12 +374,15 @@ function normTheme(v){
   if(/^4|森|生態|植生|多様/.test(s)) return 'forest';
   return 'cell';
 }
+const passRateOf = p => (p && Number.isFinite(p.passRate)) ? p.passRate : 60;
+const passLine = (p, total) => Math.ceil((total ?? p.questions.length) * passRateOf(p) / 100 - 1e-9);
+const passed = (p, b) => !!(p && b && b.score >= passLine(p, b.total));
 const meta_tc = o => o.testcount || o['テスト問題数'] || '';
 function csvToPack(text, fname){
   const meta = {};
   const body = text.split(/\r?\n/).filter(l => {
-    const m = l.match(/^\s*#\s*(title|タイトル|id|subject|教科|description|説明|author|作成者|testcount|テスト問題数|theme|テーマ)\s*[:：]\s*(.*?)[,\t]*$/i);
-    if(m){ const k = {'タイトル':'title','教科':'subject','説明':'description','作成者':'author','テスト問題数':'testcount','テーマ':'theme'}[m[1]] || m[1].toLowerCase(); meta[k] = m[2].trim(); return false; }
+    const m = l.match(/^\s*#\s*(title|タイトル|id|subject|教科|description|説明|author|作成者|testcount|テスト問題数|theme|テーマ|passrate|提出ライン)\s*[:：]\s*(.*?)[,\t]*$/i);
+    if(m){ const k = {'タイトル':'title','教科':'subject','説明':'description','作成者':'author','テスト問題数':'testcount','テーマ':'theme','提出ライン':'passRate','passrate':'passRate'}[m[1]] || m[1].toLowerCase(); meta[k] = m[2].trim(); return false; }
     return !/^\s*#/.test(l);
   }).join('\n');
   const first = body.split('\n').find(l => l.trim()) || '';
@@ -610,7 +615,7 @@ function viewHome(){
     <div class="track" style="grid-template-columns:${cols}" role="img" aria-label="段階 ${st.s + 1} / 5：${esc(lab)}">${T.stages.map((x, i) => `<span style="${i === st.s ? `background:${T.light.leaf};color:#fff` : i < st.s ? `color:${T.light.leaf}` : ''}">${esc(x)}${i < st.s && x.length <= 4 ? ' ✓' : ''}</span>`).join('')}</div>
   </div>
   <div class="sec">
-    <div class="hs3"><div><b>${st.pts}<small>/${st.max}</small></b><span>成長ポイント</span></div><div><b style="color:var(--easy)">${b ? b.score : '−'}<small>/${n}</small></b><span>最高得点</span></div><div><b>${b ? b.tries : 0}<small>回</small></b><span>挑戦</span></div></div>
+    <div class="hs3"><div><b>${st.pts}<small>/${st.max}</small></b><span>成長ポイント</span></div><div><b style="color:var(--easy)">${b ? b.score : '−'}<small>/${n}</small></b><span>最高得点 ${passed(cur, b) ? '・提出OK' : `・提出${passLine(cur)}問〜`}</span></div><div><b>${b ? b.tries : 0}<small>回</small></b><span>挑戦</span></div></div>
     <div class="card"><p class="muted" style="margin:0">${esc(cur.subject || '問題集')}</p><h3 style="font-size:19px;font-weight:800">${esc(cur.title)}</h3>
       ${cats.map(c => { const list = cur.questions.filter(q => q.category === c), k = packCounts(cur.id, list).ok; return `<div class="ub"><span class="nm">${esc(c)}</span><span class="br"><i style="width:${k / list.length * 100}%"></i></span><span class="ct">${k}/${list.length}</span></div>`; }).join('')}
       <button class="btn full" style="margin-top:10px" data-act="testStart" data-id="${esc(cur.id)}">はじめる（全${n}問）</button>
@@ -699,7 +704,8 @@ function viewResult(){
   const R = LAST.rec;
   const tcard = !LAST.test ? `<div class="card tres"><p style="margin:0">復習の結果は最高得点には入りません。全問に挑戦すると記録されます。</p><button class="btn full" style="margin-top:12px" data-act="testStart" data-id="${esc(pid)}">全問に挑戦する</button></div>` : R ? `<div class="card tres">${R.better ? '<p class="up">最高得点を更新！</p>' : ''}
       <p style="margin:0">これまでの最高 <b class="big">${R.best.score}</b> / ${R.best.total}問（${R.best.tries}回挑戦）</p>
-      <div class="row" style="margin-top:12px"><button class="btn full" data-act="toSubmit" data-id="${esc(pid)}">提出ファイルを作る</button><button class="btn ghost full" data-act="testStart" data-id="${esc(pid)}">もう一度挑戦する</button></div></div>`
+      ${passed(p, R.best) ? `<p class="good-c" style="margin:6px 0 0;font-weight:800">提出条件（${passLine(p, R.best.total)}問以上）クリア！ 提出できます</p>` : `<p style="margin:6px 0 0">提出できるのは正解率${passRateOf(p)}%（${passLine(p, R.best.total)}問）以上から。<b class="again-c">あと${passLine(p, R.best.total) - R.best.score}問！</b></p>`}
+      <div class="row" style="margin-top:12px">${passed(p, R.best) ? `<button class="btn full" data-act="toSubmit" data-id="${esc(pid)}">提出ファイルを作る</button>` : ''}<button class="btn ${passed(p, R.best) ? 'ghost' : ''} full" data-act="testStart" data-id="${esc(pid)}">もう一度挑戦する</button></div></div>`
     : `<div class="card tres"><p style="margin:0">途中でやめたため、今回の得点は記録されていません。</p></div>`;
   const gainTxt = LAST.gain ? `<p style="position:relative">成長 +${LAST.gain} ポイント${LAST.wait ? `（今日はもう伸びない問題 ${LAST.wait}問 → また明日）` : ''}</p>` : LAST.wait ? `<p style="position:relative">今日の成長はここまで。また明日挑戦すると、また育つよ</p>` : '';
   const TT = themeOf(p), up = LAST.st1 > LAST.st0 ? `<p class="up2">${esc(TT.stages[LAST.st1])} ${LAST.st1 >= 4 ? 'に到達！' : 'に進んだ！'}</p>` : '';
@@ -793,6 +799,7 @@ function viewHelp(){
       <p class="muted" style="margin-top:6px">「正解」「簡単」を選んで、しかも正解できた問題が<b>習得</b>になります。それ以外は<b>要復習</b>として、次から優先して出題されます。</p>
     </div>
     <div class="card"><h3>提出のしかた</h3><ol>
+      <li>提出できるのは、最高得点が<b>正解率6割以上</b>になってから（問題集によって変わることがあります）。</li>
       <li>「提出」タブでクラス・出席番号・名前を入力。</li>
       <li>「提出ファイルを作成」で保存し、Teamsの課題に添付して「提出」。</li>
 </ol></div>
@@ -818,6 +825,7 @@ function viewHelp(){
         <tr><td>subject</td><td>教科名（省略可）</td></tr>
         <tr><td>description</td><td>説明（省略可）</td></tr>
         <tr><td>theme</td><td>編ごとのデザイン。<code>cell</code>（第1編 生物の特徴）／<code>gene</code>（第2編 遺伝子とそのはたらき）／<code>body</code>（第3編 ヒトのからだの調節）／<code>forest</code>（第4編 生物の多様性と生態系）。同じ編の第1章・第2章は同じ theme にします。省略時は cell</td></tr>
+        <tr><td>passRate</td><td>提出できる正解率（％）。最高得点がこの割合以上になると提出できる。省略時は 60</td></tr>
         <tr><td>shuffle</td><td>選択肢の順番を毎回入れかえるか。true / false（省略時 true）</td></tr>
         <tr><td>questions</td><td>問題のリスト。1問ずつ下の項目を書く</td></tr>
         <tr><td>&nbsp;└ id</td><td>問題の識別名（記録のひもづけに使う。変えないこと）</td></tr>
@@ -859,25 +867,31 @@ function render(){
 function subData(){
   const p = DB.packs[subPid], b = p && bestOf(p.id), pr = DB.profile || {};
   if(!p || !b) return null;
-  return {p, b, pr, code:vcode(p.id, pr.cls || '', pr.no || '', b.score, b.total), ok:everOk(p)};
+  return {p, b, pr, code:vcode(p.id, pr.cls || '', pr.no || '', b.score, b.total), ok:everOk(p), line:passLine(p, b.total), pass:passed(p, b), rate:passRateOf(p)};
 }
 function subText(d){
   return ['【よんたく 提出カード】',
     `問題集: ${d.p.title}`, `問題集ID: ${d.p.id}`,
     `クラス: ${d.pr.cls || ''}`, `出席番号: ${d.pr.no || ''}`, `名前: ${d.pr.name || ''}`,
-    `最高得点: ${d.b.score} / ${d.b.total}`, `挑戦回数: ${d.b.tries}`,
+    `最高得点: ${d.b.score} / ${d.b.total}`, `提出条件: 正解率${d.rate}%以上（${d.line}問以上）達成`, `挑戦回数: ${d.b.tries}`,
     `最高得点の日時: ${fmtFull(d.b.at)}`, `正解したことのある問題: ${d.ok} / ${d.p.questions.length}`,
     `作成日時: ${fmtFull(Date.now())}`, `確認コード: ${d.code}`].join('\n');
 }
+const subOk = () => { const d = subData(); return !!(d && d.pass); };
 function cardHtml(){
   const d = subData();
   if(!d) return `<div class="subcard none"><p>まだこの問題集を最後まで解いていません。<br>ホームの「はじめる」から全問に挑戦しよう。</p></div>`;
   const miss = ['cls','no','name'].filter(k => !(d.pr[k] || '').trim());
+  if(!d.pass) return `<div class="subcard none lock"><p style="margin:0;font-weight:800;font-size:17px;color:var(--ink)">まだ提出できません</p>
+    <p style="margin:6px 0 0">提出できるのは、最高得点が<b>正解率${d.rate}%以上（${d.line}問以上 / ${d.b.total}問）</b>になってからです。</p>
+    <div class="lockbar"><i style="width:${Math.min(100, d.b.score / d.line * 100)}%"></i></div>
+    <p style="margin:4px 0 12px">いまの最高得点 <b>${d.b.score}問</b> ・ 提出まで<b>あと${d.line - d.b.score}問</b></p>
+    <button class="btn full" data-act="testStart" data-id="${esc(d.p.id)}">もう一度挑戦する</button></div>`;
   return `<div class="subcard" id="subcard">
     <div class="sc-top"><span class="r">よんたく 提出カード</span><span>${esc(fmtFull(Date.now()))}</span></div>
     <p class="sc-pack">${esc(d.p.title)}</p>
     <p class="sc-who">${miss.length ? '<span class="sc-miss">↑ クラス・出席番号・名前を入力してね</span>' : `${esc(d.pr.cls)}　${esc(d.pr.no)}番　${esc(d.pr.name)}`}</p>
-    <div class="sc-score"><b>${d.b.score}</b><span>/ ${d.b.total}問<br>最高得点</span></div>
+    <div class="sc-score"><b>${d.b.score}</b><span>/ ${d.b.total}問<br>最高得点（提出条件 ${d.line}問以上 ✓）</span></div>
     <div class="sc-grid"><div><span>挑戦回数</span><b>${d.b.tries}回</b></div><div><span>最高得点の日時</span><b>${esc(fmtFull(d.b.at))}</b></div><div><span>正解したことのある問題</span><b>${d.ok} / ${d.p.questions.length}</b></div></div>
     <div class="sc-code"><span>確認コード</span><b>${miss.length ? '----' : d.code}</b></div>
   </div>`;
@@ -894,8 +908,8 @@ function viewSubmit(){
     ${packs.length > 1 ? `<p class="lbl">提出する問題集</p><div class="tg" style="margin-bottom:12px">${packs.map(p => `<button data-act="subPick" data-id="${esc(p.id)}" aria-pressed="${p.id === subPid}">${esc(p.title)}</button>`).join('')}</div>` : ''}
     <div id="cardWrap">${cardHtml()}</div>
     <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;margin:14px 0 18px">
-      <button class="btn full" data-act="saveSub" ${canSave() ? '' : 'disabled'}>提出ファイルを作成</button>
-      <button class="btn ghost full" data-act="copySub">クリップボードにコピー</button>
+      <button class="btn full" data-act="saveSub" ${canSave() && subOk() ? '' : 'disabled'}>提出ファイルを作成</button>
+      <button class="btn ghost full" data-act="copySub" ${subOk() ? '' : 'disabled'}>クリップボードにコピー</button>
       ${canSave() ? '' : '<p class="err" style="margin:0">この画面ではファイルを作れません。先生から配られた<b>生徒用のリンク</b>でアプリを開いてください。</p>'}
     </div>
     <div class="card help"><h3>Teamsの課題で提出する</h3>
@@ -921,10 +935,10 @@ function viewCheck(){
 function chkTable(){
   const msg = chk.msg ? `<p class="okmsg">${esc(chk.msg)}</p>` : '';
   if(!chk.rows.length) return msg;
-  const ng = chk.rows.filter(r => !r.ok).length;
-  return `${msg}<p style="margin:14px 0 4px;font-weight:700">${chk.rows.length}人分${ng ? `（<span class="again-c">確認コード不一致 ${ng}件</span>）` : ''}</p>${chk.ngd ? `<p class="muted" style="margin:0 0 6px"><span class="again-c">書きかえの疑いがあるファイルが${chk.ngd}件</span>ありました。同じ生徒の正しいファイルがあったため、一覧にはそちらを表示しています。</p>` : ''}
+  const ng = chk.rows.filter(r => !r.ok || r.under).length;
+  return `${msg}<p style="margin:14px 0 4px;font-weight:700">${chk.rows.length}人分${ng ? `（<span class="again-c">要確認 ${ng}件</span>）` : ''}</p>${chk.ngd ? `<p class="muted" style="margin:0 0 6px"><span class="again-c">書きかえの疑いがあるファイルが${chk.ngd}件</span>ありました。同じ生徒の正しいファイルがあったため、一覧にはそちらを表示しています。</p>` : ''}
     <div class="scroll"><table class="ctab"><thead><tr><th>クラス</th><th>番号</th><th>名前</th><th>問題集</th><th style="text-align:right">最高得点</th><th style="text-align:right">挑戦</th><th>確認</th></tr></thead><tbody>
-    ${chk.rows.map(r => `<tr><td>${esc(r.cls)}</td><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.title)}</td><td class="n">${esc(r.score)}/${esc(r.total)}</td><td class="n">${esc(r.tries)}</td><td class="${r.ok ? 'good-c' : 'again-c'}" style="font-weight:800;white-space:nowrap">${r.ok ? '✓ OK' : '✕ 不一致'}</td></tr>`).join('')}
+    ${chk.rows.map(r => `<tr><td>${esc(r.cls)}</td><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.title)}</td><td class="n">${esc(r.score)}/${esc(r.total)}</td><td class="n">${esc(r.tries)}</td><td class="${r.ok && !r.under ? 'good-c' : 'again-c'}" style="font-weight:800;white-space:nowrap">${!r.ok ? '✕ 不一致' : r.under ? '✕ 条件未達' : '✓ OK'}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="row" style="margin-top:12px">${canSave() ? '<button class="btn" data-act="xlsxOut">Excelで出力（.xlsx）</button><button class="btn sub" data-act="csvOut">CSVで出力</button>' : ''}<button class="btn sub" data-act="copyChk">表をコピー</button><button class="btn warn" data-act="clearChk">クリア</button></div>`;
 }
@@ -936,6 +950,8 @@ function parseSubs(text, src){
     const sc = (m['最高得点'] || '').split(/[\/／]/).map(s => z2h(s));
     const r = {pid:m['問題集ID'] || '', title:m['問題集'] || '', cls:m['クラス'] || '', no:z2h(m['出席番号'] || ''), name:m['名前'] || '', score:sc[0] || '', total:sc[1] || '', tries:(z2h(m['挑戦回数'] || '')).replace(/[^0-9]/g, ''), bestAt:m['最高得点の日時'] || '', madeAt:m['作成日時'] || '', code:z2h(m['確認コード'] || '').toUpperCase(), src:src || ''};
     r.ok = !!r.pid && vcode(r.pid, r.cls, r.no, r.score, r.total) === r.code;
+    const rt = Number(((m['提出条件'] || '').match(/(\d+(?:\.\d+)?)\s*%/) || [])[1] || 60);
+    r.under = Number(r.total) > 0 && Number(r.score) < Math.ceil(Number(r.total) * rt / 100 - 1e-9);
     return r;
   });
 }
@@ -985,7 +1001,7 @@ async function ckFiles(files){
   $('#ckMany').innerHTML = chkTable();
 }
 const OUTHEAD = ['クラス','出席番号','名前','問題集','問題集ID','最高得点','問題数','正答率(%)','挑戦回数','最高得点の日時','提出ファイル作成日時','確認','元のファイル'];
-const outRows = () => chk.rows.map(r => [r.cls, Number(r.no) || r.no, r.name, r.title, r.pid, Number(r.score), Number(r.total), Number(r.total) ? Math.round(Number(r.score) / Number(r.total) * 1000) / 10 : '', Number(r.tries) || '', r.bestAt, r.madeAt, r.ok ? 'OK' : '不一致', r.src]);
+const outRows = () => chk.rows.map(r => [r.cls, Number(r.no) || r.no, r.name, r.title, r.pid, Number(r.score), Number(r.total), Number(r.total) ? Math.round(Number(r.score) / Number(r.total) * 1000) / 10 : '', Number(r.tries) || '', r.bestAt, r.madeAt, !r.ok ? '不一致' : r.under ? '条件未達' : 'OK', r.src]);
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`; };
 async function xlsxOut(){
   try{
@@ -1168,6 +1184,7 @@ document.addEventListener('click', e => {
   if(a === 'toSubmit' || a === 'subPick'){ subPid = id; tab = 'submit'; render(); if(a === 'toSubmit') window.scrollTo(0, 0); return; }
   if(a === 'copySub' || a === 'saveSub'){
     const d = subData(); if(!d) return toast('先に全問を最後まで解いてね');
+    if(!d.pass) return toast(`正解率${d.rate}%（${d.line}問）以上になると提出できます`);
     if(!['cls','no','name'].every(k => (d.pr[k] || '').trim())) return toast('クラス・出席番号・名前を入力してね');
     if(a === 'saveSub') return saveFile(`よんたく提出_${(d.pr.cls || '').replace(/[^\p{L}\p{N}_-]/gu, '')}_${nrm(d.pr.no)}_${(d.pr.name || '').replace(/[^\p{L}\p{N}_-]/gu, '')}.txt`, subText(d));
     copyText(subText(d)).then(ok => toast(ok ? 'コピーしました' : 'コピーできませんでした')); return;
@@ -1204,7 +1221,7 @@ document.addEventListener('click', e => {
     return start(LAST.pid, shuffle(p.questions.filter(q => ids.has(q.id))));
   }
   if(a === 'addPaste'){ const t = $('#pasteIn').value; if(tryAdd(t, '')){ render(); } return; }
-  if(a === 'exportPack'){ const p = DB.packs[id]; if(!p) return; const o = {format:p.format, id:p.id, title:p.title, theme:p.theme, subject:p.subject, description:p.description, author:p.author, shuffle:p.shuffle, questions:p.questions}; return saveFile(p.id + '.json', JSON.stringify(o, null, 2)); }
+  if(a === 'exportPack'){ const p = DB.packs[id]; if(!p) return; const o = {format:p.format, id:p.id, title:p.title, theme:p.theme, passRate:p.passRate, subject:p.subject, description:p.description, author:p.author, shuffle:p.shuffle, questions:p.questions}; return saveFile(p.id + '.json', JSON.stringify(o, null, 2)); }
   if(a === 'delPack'){
     const p = DB.packs[id]; if(!p) return;
     return ask('問題集を削除する？', `「${esc(p.title)}」を削除します。学習記録は残るので、同じ問題集を入れ直せば続きから使えます。`, '削除する', () => { delete DB.packs[id]; sync.removed.add(id); save(); render(); toast('削除しました'); }, true);
