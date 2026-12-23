@@ -1,11 +1,11 @@
 {
  "format": "yontaku/1",
  "id": "seibutsu-kiso-1-1",
- "title": "第1編 第1章 生物の多様性と共通性",
+ "title": "第1章 第1節 生物の多様性と共通性",
  "subject": "生物基礎",
- "description": "生物の多様性と共通性・細胞のつくり・顕微鏡観察。全18問。",
- "author": "",
+ "description": "多様性と共通性・細胞のつくり・顕微鏡観察。全18問。",
  "theme": "cell",
+ "passRate": 60,
  "shuffle": true,
  "questions": [
   {

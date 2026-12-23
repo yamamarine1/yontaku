@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>よんたく 生物基礎</title>
-<meta name="claude:search" content="スマホで使う4択の一問一答クイズアプリ。選択肢をタップすると正誤と解説が出て、もう一度・難しい・正解・簡単の4段階で自己評価して次へ進む。終わると正答率や自己評価の分析、苦手な問題の一覧が見られる。問題集はJSONやCSVで追加でき、高校の生物基礎の問題集が入っている。">
+<meta name="claude:search" content="スマホで使う4択の一問一答クイズアプリ。選択肢をタップすると正誤と解説が出て、もう一度・難しい・正解・簡単の4段階で自己評価して次へ進む。終わると正答率や自己評価の分析、苦手な問題の一覧が見られる。問題集はJSONやCSVで追加でき、高校の生物基礎の問題集を先生が配って使う。">
 <meta name="theme-color" content="#0f4a2c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -234,7 +234,137 @@ textarea{width:100%;min-height:150px;border:2px solid var(--line);border-radius:
 
 <script>
 {
-const KEY = 'yontaku.v1';
+const APP = {repo:'yontaku-seibutu', examplePack:'seibutsu-kiso-1-1', unit:'章', sub:'節', title:'よんたく 生物基礎', subject:'生物基礎', key:'yontaku.v1', sampleTheme:'body', sampleTitle:'生物基礎 免疫ドリル',
+  ask:'生物基礎の「体内環境」から、教科書レベルの問題を20問、よんたく形式（yontaku/1）のJSONで作って。解説は1〜2文で。'};
+const THEME_IDS = ['cell', 'gene', 'body', 'forest'];
+const THEMES = {
+  cell:   {chap:'第1章 生物の特徴', label:'細胞に加わった', stages:['細胞膜','核','ミトコンドリア','葉緑体','細胞壁'], done:'植物細胞が完成！', verb:'が加わる',
+           light:{deep:'#0b4f4a', leaf:'#0b6e64', soft:'#d4efea', scene:'#cdeae6', bg:'#ecf6f4', mute:'#cfe2de', line:'#d3e6e2', sub:'#4f6866'},
+           dark:{deep:'#06302d', leaf:'#3fc9b6', soft:'#173a36', scene:'#163633'}, ok:'ATP合成！ 正解'},
+  gene:   {chap:'第2章 遺伝子とその働き', label:'いまの細胞周期', stages:['G1期','S期','G2期','M期','分裂完了'], done:'細胞分裂が完了！', verb:'へ',
+           light:{deep:'#23307a', leaf:'#3447a8', soft:'#dfe3f8', scene:'#d9dff6', bg:'#eef0fb', mute:'#d3d8ef', line:'#dde1f3', sub:'#59618a'},
+           dark:{deep:'#141c4d', leaf:'#8b9bff', soft:'#1f2650', scene:'#1b2148'}, ok:'塩基対がつながった！ 正解'},
+  body:   {chap:'第3章 人の体内環境の維持', label:'はたらきだした調節', stages:['体液','神経','ホルモン','免疫','恒常性'], done:'恒常性がととのった！', verb:'へ',
+           light:{deep:'#7a2620', leaf:'#a8331f', soft:'#fde4dc', scene:'#f7ddd6', bg:'#fcf1ee', mute:'#ecd6d0', line:'#f0dcd6', sub:'#7c5a53'},
+           dark:{deep:'#3d120e', leaf:'#ff8a70', soft:'#3a1d18', scene:'#3a1f1a'}, ok:'ドクン！ 正解'},
+  forest: {chap:'第4章 生物の多様性と生態系', label:'いまの植生', stages:['裸地','コケ','草原','陽樹林','陰樹林'], done:'極相に到達！', verb:'へ',
+           light:{deep:'#0f4a2c', leaf:'#1d7a4a', soft:'#e1f2e6', scene:'#cfe8ef', bg:'#eef5ee', mute:'#c9d4cb', line:'#dce6d8', sub:'#56695c'},
+           dark:{deep:'#0a2617', leaf:'#46c486', soft:'#1a3123', scene:'#16302a'}, ok:'森が育った！ 正解'}
+};
+function normTheme(v){
+  const s = z2h(v || '').toLowerCase();
+  if(THEME_IDS.includes(s)) return s;
+  if(/^1|細胞|特徴/.test(s)) return 'cell';
+  if(/^2|遺伝/.test(s)) return 'gene';
+  if(/^3|からだ|体|調節|免疫/.test(s)) return 'body';
+  if(/^4|森|生態|植生|多様/.test(s)) return 'forest';
+  return 'cell';
+}
+const SCENES = {
+  forest: s => `<circle cx="330" cy="58" r="26" fill="#ffd23f"/>
+    <path d="M0 210Q90 150 190 182T390 160V318H0Z" fill="#a9d3b5"/><path d="M0 238H390V318H0Z" fill="#7a5c45"/>
+    <path d="M6 240L22 214L44 222L58 240Z" fill="#4a3f3a"/><path d="M40 240L60 206L86 218L96 240Z" fill="#5a4c45"/>
+    <g${op(s >= 1)}><ellipse cx="70" cy="214" rx="9" ry="4" fill="#a7c25a"/><ellipse cx="88" cy="226" rx="8" ry="4" fill="#a7c25a"/><ellipse cx="112" cy="232" rx="12" ry="5" fill="#a7c25a"/></g>
+    <g${op(s >= 2)}><path d="M0 236Q60 228 120 234T240 232T390 230V246H0Z" fill="#5f8f3e"/><path d="M130 236l4-16M138 236l-2-14M146 236l5-18M156 236l-3-15M166 236l4-17M176 236l-2-13M186 236l3-16" stroke="#6fa43c" stroke-width="3" stroke-linecap="round"/></g>
+    <g${op(s >= 3)}><rect x="214" y="190" width="6" height="48" fill="#6b4a32"/><circle cx="217" cy="176" r="26" fill="#9ccf4f"/><rect x="252" y="176" width="7" height="62" fill="#6b4a32"/><circle cx="255" cy="158" r="32" fill="#8cc63f"/><rect x="292" y="192" width="6" height="46" fill="#6b4a32"/><circle cx="295" cy="178" r="24" fill="#9ccf4f"/></g>
+    <g${op(s >= 4)}><circle cx="236" cy="226" r="9" fill="#2f6e48"/><circle cx="276" cy="228" r="7" fill="#2f6e48"/><rect x="336" y="170" width="7" height="68" fill="#4a3a2a"/><ellipse cx="340" cy="150" rx="26" ry="42" fill="#1f5236"/><rect x="370" y="184" width="6" height="54" fill="#4a3a2a"/><ellipse cx="373" cy="166" rx="20" ry="34" fill="#1f5236"/></g>
+    ${PIN([40, 90, 158, 255, 340][s], [180, 186, 192, 100, 82][s])}`,
+  cell: s => `
+    <rect x="170" y="70" width="206" height="168" rx="22" fill="none" stroke="#5f8f3e" stroke-width="${s >= 4 ? 6 : 4}" ${s >= 4 ? '' : 'stroke-dasharray="6 7" opacity="0.4"'}/>
+    <rect x="180" y="80" width="186" height="148" rx="18" fill="#f2fbf9" stroke="#0b6e64" stroke-width="4"/>
+    <g${op(s >= 1)}><circle cx="248" cy="148" r="30" fill="#b9e1da" stroke="#0b4f4a" stroke-width="3"/><circle cx="254" cy="142" r="9" fill="#0b4f4a"/></g>
+    <g${op(s >= 2)}><ellipse cx="316" cy="112" rx="22" ry="11" fill="#ff9f6b" stroke="#c2501f" stroke-width="2.5"/><path d="M300 112q4-7 8 0t8 0t8 0" stroke="#c2501f" stroke-width="2" fill="none"/><ellipse cx="214" cy="204" rx="20" ry="10" fill="#ff9f6b" stroke="#c2501f" stroke-width="2.5"/><path d="M200 204q4-6 7 0t7 0t7 0" stroke="#c2501f" stroke-width="2" fill="none"/></g>
+    <g${op(s >= 3)}><ellipse cx="318" cy="190" rx="22" ry="12" fill="#7cc35a" stroke="#3f8f3a" stroke-width="2.5"/><path d="M304 190h28M308 185h20M308 195h20" stroke="#3f8f3a" stroke-width="1.5"/><ellipse cx="210" cy="104" rx="16" ry="9" fill="#7cc35a" stroke="#3f8f3a" stroke-width="2.5"/></g>
+    ${PIN([186, 250, 316, 318, 372][s], [56, 104, 86, 164, 52][s])}`,
+  gene: s => {
+    const ph = [[-90, -20], [-20, 60], [60, 140], [140, 270]];
+    const col = i => s >= 4 || i < s ? '#4a5fd0' : i === s ? '#e0533d' : '#b7c1ea';
+    const lab = ['G1', 'S', 'G2', 'M'].map((t, i) => { const a = (ph[i][0] + ph[i][1]) / 2 * Math.PI / 180; return `<text x="${(282 + 80 * Math.cos(a)).toFixed(0)}" y="${(154 + 80 * Math.sin(a)).toFixed(0)}" font-size="${i === s ? 13 : 11}" font-weight="800" fill="${i === s ? '#b3321f' : '#3c4a8a'}" text-anchor="middle">${t}</text>`; }).join('');
+    const helix = (x, c) => `<path d="M${x} 126c10 8 10 16 0 24s-10 16 0 24M${x + 12} 126c-10 8-10 16 0 24s10 16 0 24" stroke="${c}" stroke-width="2.5" fill="none"/><path d="M${x + 2} 134h8M${x + 2} 150h8M${x + 2} 166h8" stroke="#ffb547" stroke-width="3"/>`;
+    const inner = s === 0 ? `<path d="M262 136c8-10 18 8 26-2s14 10 6 18-20-4-24 8 12 14 20 6" stroke="#23307a" stroke-width="2.5" fill="none"/>`
+      : s === 1 ? helix(258, '#23307a') + `<path d="M296 126c10 8 10 16 0 24s-10 16 0 24M308 126c-10 8-10 16 0 24" stroke="#e0533d" stroke-width="2.5" fill="none"/>`
+      : s === 2 ? helix(258, '#23307a') + helix(294, '#23307a')
+      : `<path d="M266 132l20 36M286 132l-20 36M290 132l20 36M310 132l-20 36" stroke="#23307a" stroke-width="7" stroke-linecap="round"/>`;
+    const body = s >= 4
+      ? `<circle cx="244" cy="150" r="46" fill="#f6f7fe" stroke="#3447a8" stroke-width="3"/><circle cx="244" cy="150" r="18" fill="#e3e7fa" stroke="#23307a" stroke-width="2"/><circle cx="324" cy="150" r="46" fill="#f6f7fe" stroke="#3447a8" stroke-width="3"/><circle cx="324" cy="150" r="18" fill="#e3e7fa" stroke="#23307a" stroke-width="2"/>`
+      : `<circle cx="282" cy="150" r="70" fill="#f6f7fe" stroke="#3447a8" stroke-width="3"/>${s < 3 ? '<circle cx="282" cy="150" r="42" fill="#e3e7fa" stroke="#23307a" stroke-width="2.5"/>' : ''}${inner}`;
+    return `<circle cx="282" cy="150" r="96" fill="none" stroke="#b7c1ea" stroke-width="14"/>${ph.map((p, i) => `<path d="${arc(282, 150, 96, p[0], p[1])}" fill="none" stroke="${col(i)}" stroke-width="14"/>`).join('')}${body}${s < 4 ? lab : ''}`;
+  },
+  body: s => `<circle cx="290" cy="64" r="28" fill="#fff6f3" stroke="#b9776a" stroke-width="3"/>
+    <path d="M244 104q46-16 92 0l8 132q-54 14-108 0z" fill="#fff6f3" stroke="${s >= 4 ? '#ffb547' : '#b9776a'}" stroke-width="${s >= 4 ? 5 : 3}"/>
+    <path d="M244 110l-22 84M336 110l22 84" stroke="#b9776a" stroke-width="12" stroke-linecap="round"/><path d="M270 236l-6 60M310 236l6 60" stroke="#b9776a" stroke-width="14" stroke-linecap="round"/>
+    <g><path d="M262 130V222M318 130V222M262 176H318" stroke="#e0533d" stroke-width="2" opacity="0.55"/><path d="M300 128c-6-8-18-4-14 6 3 7 14 12 14 12s11-5 14-12c4-10-8-14-14-6z" fill="#e0533d"/></g>
+    <g${op(s >= 1)}><path d="M274 56q16-14 32 0q4 14-16 16q-20-2-16-16z" fill="#f2a6b4" stroke="#c0506a" stroke-width="2"/></g>
+    <g${op(s >= 2)}><path d="M262 150q22-8 40 2q-4 14-22 14q-16 0-18-16z" fill="#b9774a"/><path d="M276 180q16-10 32 0q-16 8-32 0z" fill="#ffb547" stroke="#c97c0c" stroke-width="2"/><path d="M282 100h16" stroke="#c97c0c" stroke-width="5" stroke-linecap="round"/></g>
+    <g${op(s >= 3)} fill="#8a6fb0"><circle cx="258" cy="112" r="5"/><circle cx="322" cy="112" r="5"/><circle cx="256" cy="226" r="5"/><circle cx="324" cy="226" r="5"/></g>
+    <g fill="none" stroke="#b9776a" stroke-width="2" stroke-dasharray="3 3"><ellipse cx="268" cy="200" rx="6" ry="10"/><ellipse cx="316" cy="200" rx="6" ry="10"/></g>
+    <path d="M20 250h40l8-14 10 28 10-40 10 26h30" fill="none" stroke="#e0533d" stroke-width="2.5" stroke-linejoin="round" opacity="0.5"/>
+    ${PIN([318, 318, 332, 340, 362][s], [114, 44, 154, 196, 80][s], '#2f6ad0')}`
+};
+const sceneSvg = (key, s) => `<svg class="sc" viewBox="0 0 390 318" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${SCENES[key](s)}</svg>`;
+
+/* 問題画面の進み具合（章ごと） */
+function progSvg(key, i, n){
+  const r = n ? i / n : 0;
+  if(key === 'gene'){
+    const m = 22, k = Math.round(r * m), cols = ['#e0533d', '#ffb547', '#1f8f55', '#4a5fd0']; let ln = '', a = '', b = '';
+    for(let j = 0; j < m; j++){ const x = 6 + j * 238 / (m - 1), sn = Math.sin(j * 0.55); ln += `<line x1="${x.toFixed(1)}" y1="${(20 - sn * 15).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(20 + sn * 15).toFixed(1)}" stroke="${j < k ? cols[j % 4] : 'var(--mute)'}" stroke-width="4" stroke-linecap="round"/>`; }
+    for(let j = 0; j <= 60; j++){ const x = 6 + j * 238 / 60, t = j * 21 / 60 * 0.55; a += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + (20 - Math.sin(t) * 15).toFixed(1); b += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + (20 + Math.sin(t) * 15).toFixed(1); }
+    return `<svg viewBox="0 0 250 40" role="img" aria-label="DNAの進み具合">${ln}<path d="${a}" fill="none" stroke="var(--deep)" stroke-width="2.5"/><path d="${b}" fill="none" stroke="var(--deep)" stroke-width="2.5" opacity=".45"/></svg>`;
+  }
+  if(key === 'body'){
+    const beats = 10, k = Math.round(r * beats), seg = 240 / beats, y = 24;
+    const bt = x0 => `L${x0 + seg * .3} ${y}L${x0 + seg * .38} ${y - 5}L${x0 + seg * .44} ${y}L${x0 + seg * .5} ${y + 6}L${x0 + seg * .56} ${y - 20}L${x0 + seg * .62} ${y + 10}L${x0 + seg * .68} ${y}L${x0 + seg} ${y}`;
+    let d1 = `M5 ${y}`, d2 = `M${5 + k * seg} ${y}`;
+    for(let j = 0; j < beats; j++){ if(j < k) d1 += bt(5 + j * seg); else d2 += bt(5 + j * seg); }
+    return `<svg viewBox="0 0 250 40" role="img" aria-label="心電図の進み具合"><path d="${d2}" fill="none" stroke="var(--mute)" stroke-width="2.5" stroke-linejoin="round"/><path d="${d1}" fill="none" stroke="#d4432d" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${5 + k * seg}" cy="${y}" r="4.5" fill="#d4432d"/></svg>`;
+  }
+  if(key === 'forest'){
+    const lay = r * 4, f = j => Math.max(0, Math.min(1, lay - j));
+    const tiers = [['M2 40H58L52 30H8Z', '#5b8a2a'], ['M9 29H51L45 20H15Z', '#8cc63f'], ['M16 19H44L38 10H22Z', '#b5d77a'], ['M23 9H37L30 1Z', '#e0c25a']];
+    const bars = [0, 1, 2, 3].map(j => `<rect x="${72 + j * 44}" y="14" width="40" height="11" rx="3" fill="var(--mute)"/><rect x="${72 + j * 44}" y="14" width="${(40 * f(j)).toFixed(1)}" height="11" rx="3" fill="${tiers[j][1]}"/>`).join('');
+    return `<svg viewBox="0 0 250 40" role="img" aria-label="生態ピラミッドの進み具合">${tiers.map((t, j) => `<path d="${t[0]}" fill="${f(j) >= 1 ? t[1] : 'var(--mute)'}"/>`).join('')}${bars}<text x="72" y="37" font-size="8" fill="var(--sub)">生産者</text><text x="116" y="37" font-size="8" fill="var(--sub)">一次</text><text x="160" y="37" font-size="8" fill="var(--sub)">二次</text><text x="204" y="37" font-size="8" fill="var(--sub)">高次</text></svg>`;
+  }
+  const m = Math.min(n, 30) || 1, k = Math.round(r * m); let c = '';
+  for(let j = 0; j < m; j++){ const x = 6 + j * 238 / Math.max(1, m - 1); c += `<circle cx="${x.toFixed(1)}" cy="20" r="${j < k ? 5 : 3.5}" fill="${j < k ? '#c2501f' : 'var(--card)'}" stroke="${j < k ? '#c2501f' : 'var(--mute)'}" stroke-width="1.5"/>`; }
+  const ex = k ? 6 + (k - 1) * 238 / Math.max(1, m - 1) : 6;
+  return `<svg viewBox="0 0 250 40" role="img" aria-label="ATPゲージ"><line x1="6" y1="20" x2="244" y2="20" stroke="var(--mute)" stroke-width="3"/><line x1="6" y1="20" x2="${ex.toFixed(1)}" y2="20" stroke="#c2501f" stroke-width="3"/>${c}</svg>`;
+}
+const PROG_NOTE = {cell:'1問ごとにリン酸がつながり、エネルギーがたまっていく', gene:'1問ごとに塩基対がつながり、DNAが完成していく', body:'1問ごとに心臓が1拍うつ', forest:'問題が進むと生態ピラミッドが下から積み上がる'};
+const OK_ICON = {
+  cell:`<svg width="120" height="30" viewBox="0 0 150 34" aria-hidden="true"><rect x="2" y="7" width="30" height="20" rx="6" fill="#2f6ad0"/><text x="17" y="21" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">A</text><path d="M34 17h8" stroke="currentColor" stroke-width="2"/><path d="M44 5h14l6 12-6 12H44l-6-12z" fill="#0b6e64"/><text x="51" y="21" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">R</text><path d="M66 17h8" stroke="currentColor" stroke-width="2"/><circle cx="84" cy="17" r="10" fill="#c2501f"/><path d="M94 17h8" stroke="#c2501f" stroke-width="3" stroke-dasharray="3 2"/><circle cx="112" cy="17" r="10" fill="#c2501f"/><path d="M122 17h8" stroke="#c2501f" stroke-width="3" stroke-dasharray="3 2"/><circle cx="140" cy="17" r="9" fill="#c2501f"/></svg>`,
+  gene:`<svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true"><path d="M4 4c14 6 14 20 28 26S50 24 60 4M4 30c14-6 14-20 28-26s18 6 28 26" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M12 9v16M24 6v22M40 6v22M52 9v16" stroke="#ffb547" stroke-width="3"/></svg>`,
+  body:`<svg width="40" height="36" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21S1 14 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 7-11 14-11 14z" fill="#e0533d"/></svg>`,
+  forest:`<svg width="40" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-8" stroke="#6b4a32" stroke-width="2.5"/><circle cx="12" cy="9" r="7" fill="#8cc63f"/></svg>`
+};
+
+APP.sampleJSON = `{
+  "format": "yontaku/1",
+  "id": "seibutsu-kiso-meneki",
+  "title": "生物基礎 免疫ドリル",
+  "subject": "生物基礎",
+  "description": "免疫のしくみを確認",
+  "theme": "body",
+  "shuffle": true,
+  "questions": [
+    {
+      "id": "m01",
+      "category": "免疫",
+      "question": "抗体を産生する細胞はどれ？",
+      "choices": ["形質細胞", "キラーT細胞", "マクロファージ", "好中球"],
+      "answer": 1,
+      "explanation": "B細胞が分化した形質細胞が抗体をつくる。"
+    }
+  ]
+}`;
+APP.sampleCSV = `#タイトル: 生物基礎 免疫ドリル
+#教科: 生物基礎
+#テーマ: body
+カテゴリ,問題,選択肢1,選択肢2,選択肢3,選択肢4,正解,解説
+免疫,抗体を産生する細胞はどれ？,形質細胞,キラーT細胞,マクロファージ,好中球,1,B細胞が分化した形質細胞が抗体をつくる。
+免疫,2回目の侵入で速く強く反応することを何という？,一次応答,二次応答,アレルギー,拒絶反応,2,記憶細胞のはたらきによる。`;
+
+const KEY = APP.key;
 const RT = [
   {k:'again', l:'もう一度', h:'わからなかった'},
   {k:'hard',  l:'難しい',   h:'迷った'},
@@ -365,15 +495,6 @@ function splitRows(t, d){
   return rows;
 }
 function normRate(v){ const n = Number(z2h(v ?? '').replace(/[%％]/g, '')); return Number.isFinite(n) && n >= 0 && n <= 100 && String(v ?? '').trim() !== '' ? n : 60; }
-function normTheme(v){
-  const s = z2h(v || '').toLowerCase();
-  if(THEME_IDS.includes(s)) return s;
-  if(/^1|細胞|特徴/.test(s)) return 'cell';
-  if(/^2|遺伝/.test(s)) return 'gene';
-  if(/^3|からだ|体|調節|免疫/.test(s)) return 'body';
-  if(/^4|森|生態|植生|多様/.test(s)) return 'forest';
-  return 'cell';
-}
 const passRateOf = p => (p && Number.isFinite(p.passRate)) ? p.passRate : 60;
 const passLine = (p, total) => Math.ceil((total ?? p.questions.length) * passRateOf(p) / 100 - 1e-9);
 const passed = (p, b) => !!(p && b && b.score >= passLine(p, b.total));
@@ -456,23 +577,8 @@ const shuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.flo
 const fmtDate = t => { const d = new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
 
 /* ---------- 章ごとのテーマ ---------- */
-const THEME_IDS = ['cell', 'gene', 'body', 'forest'];
-const THEMES = {
-  cell:   {chap:'第1編 生物の特徴', label:'細胞に加わった', stages:['細胞膜','核','ミトコンドリア','葉緑体','細胞壁'], done:'植物細胞が完成！', verb:'が加わる',
-           light:{deep:'#0b4f4a', leaf:'#0b6e64', soft:'#d4efea', scene:'#cdeae6', bg:'#ecf6f4', mute:'#cfe2de', line:'#d3e6e2', sub:'#4f6866'},
-           dark:{deep:'#06302d', leaf:'#3fc9b6', soft:'#173a36', scene:'#163633'}, ok:'ATP合成！ 正解'},
-  gene:   {chap:'第2編 遺伝子とそのはたらき', label:'いまの細胞周期', stages:['G1期','S期','G2期','M期','分裂完了'], done:'細胞分裂が完了！', verb:'へ',
-           light:{deep:'#23307a', leaf:'#3447a8', soft:'#dfe3f8', scene:'#d9dff6', bg:'#eef0fb', mute:'#d3d8ef', line:'#dde1f3', sub:'#59618a'},
-           dark:{deep:'#141c4d', leaf:'#8b9bff', soft:'#1f2650', scene:'#1b2148'}, ok:'塩基対がつながった！ 正解'},
-  body:   {chap:'第3編 ヒトのからだの調節', label:'はたらきだした調節', stages:['体液','神経','ホルモン','免疫','恒常性'], done:'恒常性がととのった！', verb:'へ',
-           light:{deep:'#7a2620', leaf:'#a8331f', soft:'#fde4dc', scene:'#f7ddd6', bg:'#fcf1ee', mute:'#ecd6d0', line:'#f0dcd6', sub:'#7c5a53'},
-           dark:{deep:'#3d120e', leaf:'#ff8a70', soft:'#3a1d18', scene:'#3a1f1a'}, ok:'ドクン！ 正解'},
-  forest: {chap:'第4編 生物の多様性と生態系', label:'いまの植生', stages:['裸地','コケ','草原','陽樹林','陰樹林'], done:'極相に到達！', verb:'へ',
-           light:{deep:'#0f4a2c', leaf:'#1d7a4a', soft:'#e1f2e6', scene:'#cfe8ef', bg:'#eef5ee', mute:'#c9d4cb', line:'#dce6d8', sub:'#56695c'},
-           dark:{deep:'#0a2617', leaf:'#46c486', soft:'#1a3123', scene:'#16302a'}, ok:'森が育った！ 正解'}
-};
-const themeOf = p => THEMES[(p && THEME_IDS.includes(p.theme)) ? p.theme : 'cell'];
-const themeKey = p => (p && THEME_IDS.includes(p.theme)) ? p.theme : 'cell';
+const themeOf = p => THEMES[(p && THEME_IDS.includes(p.theme)) ? p.theme : THEME_IDS[0]];
+const themeKey = p => (p && THEME_IDS.includes(p.theme)) ? p.theme : THEME_IDS[0];
 let curTheme = null;
 function isDark(){
   const a = document.documentElement.getAttribute('data-theme');
@@ -483,8 +589,8 @@ function applyTheme(key){
   curTheme = key;
   const t = THEMES[key], st = document.documentElement.style;
   ['deep','leaf','soft','scene','bg','mute','line','sub','sink'].forEach(k => st.removeProperty('--' + k));
-  if(isDark()){ Object.entries(t.dark).forEach(([k, v]) => st.setProperty('--' + k, v)); st.setProperty('--sink', '#eef4f0'); }
-  else { Object.entries(t.light).forEach(([k, v]) => st.setProperty('--' + k, v)); st.setProperty('--sink', t.light.deep); }
+  if(isDark()){ Object.entries(t.dark).forEach(([k, v]) => st.setProperty('--' + k, v)); st.setProperty('--sink', t.dark.sink || '#eef4f0'); }
+  else { Object.entries(t.light).forEach(([k, v]) => st.setProperty('--' + k, v)); st.setProperty('--sink', t.light.sink || t.light.deep); }
   const m = document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content', t.light.deep);
 }
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => curTheme && applyTheme(curTheme)); }catch(e){}
@@ -512,84 +618,6 @@ function migrateLv(){
 const PIN = (x, y, c) => `<g transform="translate(${x - 13} ${y - 13})"><path d="M0 13a13 13 0 1 1 26 0c0 10-13 22-13 22S0 23 0 13z" fill="${c || '#e0533d'}"/><circle cx="13" cy="13" r="5" fill="#fff"/></g>`;
 const op = on => on ? '' : ' opacity="0.22"';
 const arc = (cx, cy, r, a0, a1) => { const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-
-const SCENES = {
-  forest: s => `<circle cx="330" cy="58" r="26" fill="#ffd23f"/>
-    <path d="M0 210Q90 150 190 182T390 160V318H0Z" fill="#a9d3b5"/><path d="M0 238H390V318H0Z" fill="#7a5c45"/>
-    <path d="M6 240L22 214L44 222L58 240Z" fill="#4a3f3a"/><path d="M40 240L60 206L86 218L96 240Z" fill="#5a4c45"/>
-    <g${op(s >= 1)}><ellipse cx="70" cy="214" rx="9" ry="4" fill="#a7c25a"/><ellipse cx="88" cy="226" rx="8" ry="4" fill="#a7c25a"/><ellipse cx="112" cy="232" rx="12" ry="5" fill="#a7c25a"/></g>
-    <g${op(s >= 2)}><path d="M0 236Q60 228 120 234T240 232T390 230V246H0Z" fill="#5f8f3e"/><path d="M130 236l4-16M138 236l-2-14M146 236l5-18M156 236l-3-15M166 236l4-17M176 236l-2-13M186 236l3-16" stroke="#6fa43c" stroke-width="3" stroke-linecap="round"/></g>
-    <g${op(s >= 3)}><rect x="214" y="190" width="6" height="48" fill="#6b4a32"/><circle cx="217" cy="176" r="26" fill="#9ccf4f"/><rect x="252" y="176" width="7" height="62" fill="#6b4a32"/><circle cx="255" cy="158" r="32" fill="#8cc63f"/><rect x="292" y="192" width="6" height="46" fill="#6b4a32"/><circle cx="295" cy="178" r="24" fill="#9ccf4f"/></g>
-    <g${op(s >= 4)}><circle cx="236" cy="226" r="9" fill="#2f6e48"/><circle cx="276" cy="228" r="7" fill="#2f6e48"/><rect x="336" y="170" width="7" height="68" fill="#4a3a2a"/><ellipse cx="340" cy="150" rx="26" ry="42" fill="#1f5236"/><rect x="370" y="184" width="6" height="54" fill="#4a3a2a"/><ellipse cx="373" cy="166" rx="20" ry="34" fill="#1f5236"/></g>
-    ${PIN([40, 90, 158, 255, 340][s], [180, 186, 192, 100, 82][s])}`,
-  cell: s => `
-    <rect x="170" y="70" width="206" height="168" rx="22" fill="none" stroke="#5f8f3e" stroke-width="${s >= 4 ? 6 : 4}" ${s >= 4 ? '' : 'stroke-dasharray="6 7" opacity="0.4"'}/>
-    <rect x="180" y="80" width="186" height="148" rx="18" fill="#f2fbf9" stroke="#0b6e64" stroke-width="4"/>
-    <g${op(s >= 1)}><circle cx="248" cy="148" r="30" fill="#b9e1da" stroke="#0b4f4a" stroke-width="3"/><circle cx="254" cy="142" r="9" fill="#0b4f4a"/></g>
-    <g${op(s >= 2)}><ellipse cx="316" cy="112" rx="22" ry="11" fill="#ff9f6b" stroke="#c2501f" stroke-width="2.5"/><path d="M300 112q4-7 8 0t8 0t8 0" stroke="#c2501f" stroke-width="2" fill="none"/><ellipse cx="214" cy="204" rx="20" ry="10" fill="#ff9f6b" stroke="#c2501f" stroke-width="2.5"/><path d="M200 204q4-6 7 0t7 0t7 0" stroke="#c2501f" stroke-width="2" fill="none"/></g>
-    <g${op(s >= 3)}><ellipse cx="318" cy="190" rx="22" ry="12" fill="#7cc35a" stroke="#3f8f3a" stroke-width="2.5"/><path d="M304 190h28M308 185h20M308 195h20" stroke="#3f8f3a" stroke-width="1.5"/><ellipse cx="210" cy="104" rx="16" ry="9" fill="#7cc35a" stroke="#3f8f3a" stroke-width="2.5"/></g>
-    ${PIN([186, 250, 316, 318, 372][s], [56, 104, 86, 164, 52][s])}`,
-  gene: s => {
-    const ph = [[-90, -20], [-20, 60], [60, 140], [140, 270]];
-    const col = i => s >= 4 || i < s ? '#4a5fd0' : i === s ? '#e0533d' : '#b7c1ea';
-    const lab = ['G1', 'S', 'G2', 'M'].map((t, i) => { const a = (ph[i][0] + ph[i][1]) / 2 * Math.PI / 180; return `<text x="${(282 + 80 * Math.cos(a)).toFixed(0)}" y="${(154 + 80 * Math.sin(a)).toFixed(0)}" font-size="${i === s ? 13 : 11}" font-weight="800" fill="${i === s ? '#b3321f' : '#3c4a8a'}" text-anchor="middle">${t}</text>`; }).join('');
-    const helix = (x, c) => `<path d="M${x} 126c10 8 10 16 0 24s-10 16 0 24M${x + 12} 126c-10 8-10 16 0 24s10 16 0 24" stroke="${c}" stroke-width="2.5" fill="none"/><path d="M${x + 2} 134h8M${x + 2} 150h8M${x + 2} 166h8" stroke="#ffb547" stroke-width="3"/>`;
-    const inner = s === 0 ? `<path d="M262 136c8-10 18 8 26-2s14 10 6 18-20-4-24 8 12 14 20 6" stroke="#23307a" stroke-width="2.5" fill="none"/>`
-      : s === 1 ? helix(258, '#23307a') + `<path d="M296 126c10 8 10 16 0 24s-10 16 0 24M308 126c-10 8-10 16 0 24" stroke="#e0533d" stroke-width="2.5" fill="none"/>`
-      : s === 2 ? helix(258, '#23307a') + helix(294, '#23307a')
-      : `<path d="M266 132l20 36M286 132l-20 36M290 132l20 36M310 132l-20 36" stroke="#23307a" stroke-width="7" stroke-linecap="round"/>`;
-    const body = s >= 4
-      ? `<circle cx="244" cy="150" r="46" fill="#f6f7fe" stroke="#3447a8" stroke-width="3"/><circle cx="244" cy="150" r="18" fill="#e3e7fa" stroke="#23307a" stroke-width="2"/><circle cx="324" cy="150" r="46" fill="#f6f7fe" stroke="#3447a8" stroke-width="3"/><circle cx="324" cy="150" r="18" fill="#e3e7fa" stroke="#23307a" stroke-width="2"/>`
-      : `<circle cx="282" cy="150" r="70" fill="#f6f7fe" stroke="#3447a8" stroke-width="3"/>${s < 3 ? '<circle cx="282" cy="150" r="42" fill="#e3e7fa" stroke="#23307a" stroke-width="2.5"/>' : ''}${inner}`;
-    return `<circle cx="282" cy="150" r="96" fill="none" stroke="#b7c1ea" stroke-width="14"/>${ph.map((p, i) => `<path d="${arc(282, 150, 96, p[0], p[1])}" fill="none" stroke="${col(i)}" stroke-width="14"/>`).join('')}${body}${s < 4 ? lab : ''}`;
-  },
-  body: s => `<circle cx="290" cy="64" r="28" fill="#fff6f3" stroke="#b9776a" stroke-width="3"/>
-    <path d="M244 104q46-16 92 0l8 132q-54 14-108 0z" fill="#fff6f3" stroke="${s >= 4 ? '#ffb547' : '#b9776a'}" stroke-width="${s >= 4 ? 5 : 3}"/>
-    <path d="M244 110l-22 84M336 110l22 84" stroke="#b9776a" stroke-width="12" stroke-linecap="round"/><path d="M270 236l-6 60M310 236l6 60" stroke="#b9776a" stroke-width="14" stroke-linecap="round"/>
-    <g><path d="M262 130V222M318 130V222M262 176H318" stroke="#e0533d" stroke-width="2" opacity="0.55"/><path d="M300 128c-6-8-18-4-14 6 3 7 14 12 14 12s11-5 14-12c4-10-8-14-14-6z" fill="#e0533d"/></g>
-    <g${op(s >= 1)}><path d="M274 56q16-14 32 0q4 14-16 16q-20-2-16-16z" fill="#f2a6b4" stroke="#c0506a" stroke-width="2"/></g>
-    <g${op(s >= 2)}><path d="M262 150q22-8 40 2q-4 14-22 14q-16 0-18-16z" fill="#b9774a"/><path d="M276 180q16-10 32 0q-16 8-32 0z" fill="#ffb547" stroke="#c97c0c" stroke-width="2"/><path d="M282 100h16" stroke="#c97c0c" stroke-width="5" stroke-linecap="round"/></g>
-    <g${op(s >= 3)} fill="#8a6fb0"><circle cx="258" cy="112" r="5"/><circle cx="322" cy="112" r="5"/><circle cx="256" cy="226" r="5"/><circle cx="324" cy="226" r="5"/></g>
-    <g fill="none" stroke="#b9776a" stroke-width="2" stroke-dasharray="3 3"><ellipse cx="268" cy="200" rx="6" ry="10"/><ellipse cx="316" cy="200" rx="6" ry="10"/></g>
-    <path d="M20 250h40l8-14 10 28 10-40 10 26h30" fill="none" stroke="#e0533d" stroke-width="2.5" stroke-linejoin="round" opacity="0.5"/>
-    ${PIN([318, 318, 332, 340, 362][s], [114, 44, 154, 196, 80][s], '#2f6ad0')}`
-};
-const sceneSvg = (key, s) => `<svg class="sc" viewBox="0 0 390 318" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${SCENES[key](s)}</svg>`;
-
-/* 問題画面の進み具合（章ごと） */
-function progSvg(key, i, n){
-  const r = n ? i / n : 0;
-  if(key === 'gene'){
-    const m = 22, k = Math.round(r * m), cols = ['#e0533d', '#ffb547', '#1f8f55', '#4a5fd0']; let ln = '', a = '', b = '';
-    for(let j = 0; j < m; j++){ const x = 6 + j * 238 / (m - 1), sn = Math.sin(j * 0.55); ln += `<line x1="${x.toFixed(1)}" y1="${(20 - sn * 15).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(20 + sn * 15).toFixed(1)}" stroke="${j < k ? cols[j % 4] : 'var(--mute)'}" stroke-width="4" stroke-linecap="round"/>`; }
-    for(let j = 0; j <= 60; j++){ const x = 6 + j * 238 / 60, t = j * 21 / 60 * 0.55; a += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + (20 - Math.sin(t) * 15).toFixed(1); b += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + (20 + Math.sin(t) * 15).toFixed(1); }
-    return `<svg viewBox="0 0 250 40" role="img" aria-label="DNAの進み具合">${ln}<path d="${a}" fill="none" stroke="var(--deep)" stroke-width="2.5"/><path d="${b}" fill="none" stroke="var(--deep)" stroke-width="2.5" opacity=".45"/></svg>`;
-  }
-  if(key === 'body'){
-    const beats = 10, k = Math.round(r * beats), seg = 240 / beats, y = 24;
-    const bt = x0 => `L${x0 + seg * .3} ${y}L${x0 + seg * .38} ${y - 5}L${x0 + seg * .44} ${y}L${x0 + seg * .5} ${y + 6}L${x0 + seg * .56} ${y - 20}L${x0 + seg * .62} ${y + 10}L${x0 + seg * .68} ${y}L${x0 + seg} ${y}`;
-    let d1 = `M5 ${y}`, d2 = `M${5 + k * seg} ${y}`;
-    for(let j = 0; j < beats; j++){ if(j < k) d1 += bt(5 + j * seg); else d2 += bt(5 + j * seg); }
-    return `<svg viewBox="0 0 250 40" role="img" aria-label="心電図の進み具合"><path d="${d2}" fill="none" stroke="var(--mute)" stroke-width="2.5" stroke-linejoin="round"/><path d="${d1}" fill="none" stroke="#d4432d" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${5 + k * seg}" cy="${y}" r="4.5" fill="#d4432d"/></svg>`;
-  }
-  if(key === 'forest'){
-    const lay = r * 4, f = j => Math.max(0, Math.min(1, lay - j));
-    const tiers = [['M2 40H58L52 30H8Z', '#5b8a2a'], ['M9 29H51L45 20H15Z', '#8cc63f'], ['M16 19H44L38 10H22Z', '#b5d77a'], ['M23 9H37L30 1Z', '#e0c25a']];
-    const bars = [0, 1, 2, 3].map(j => `<rect x="${72 + j * 44}" y="14" width="40" height="11" rx="3" fill="var(--mute)"/><rect x="${72 + j * 44}" y="14" width="${(40 * f(j)).toFixed(1)}" height="11" rx="3" fill="${tiers[j][1]}"/>`).join('');
-    return `<svg viewBox="0 0 250 40" role="img" aria-label="生態ピラミッドの進み具合">${tiers.map((t, j) => `<path d="${t[0]}" fill="${f(j) >= 1 ? t[1] : 'var(--mute)'}"/>`).join('')}${bars}<text x="72" y="37" font-size="8" fill="var(--sub)">生産者</text><text x="116" y="37" font-size="8" fill="var(--sub)">一次</text><text x="160" y="37" font-size="8" fill="var(--sub)">二次</text><text x="204" y="37" font-size="8" fill="var(--sub)">高次</text></svg>`;
-  }
-  const m = Math.min(n, 30) || 1, k = Math.round(r * m); let c = '';
-  for(let j = 0; j < m; j++){ const x = 6 + j * 238 / Math.max(1, m - 1); c += `<circle cx="${x.toFixed(1)}" cy="20" r="${j < k ? 5 : 3.5}" fill="${j < k ? '#c2501f' : 'var(--card)'}" stroke="${j < k ? '#c2501f' : 'var(--mute)'}" stroke-width="1.5"/>`; }
-  const ex = k ? 6 + (k - 1) * 238 / Math.max(1, m - 1) : 6;
-  return `<svg viewBox="0 0 250 40" role="img" aria-label="ATPゲージ"><line x1="6" y1="20" x2="244" y2="20" stroke="var(--mute)" stroke-width="3"/><line x1="6" y1="20" x2="${ex.toFixed(1)}" y2="20" stroke="#c2501f" stroke-width="3"/>${c}</svg>`;
-}
-const PROG_NOTE = {cell:'1問ごとにリン酸がつながり、エネルギーがたまっていく', gene:'1問ごとに塩基対がつながり、DNAが完成していく', body:'1問ごとに心臓が1拍うつ', forest:'問題が進むと生態ピラミッドが下から積み上がる'};
-const OK_ICON = {
-  cell:`<svg width="120" height="30" viewBox="0 0 150 34" aria-hidden="true"><rect x="2" y="7" width="30" height="20" rx="6" fill="#2f6ad0"/><text x="17" y="21" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">A</text><path d="M34 17h8" stroke="currentColor" stroke-width="2"/><path d="M44 5h14l6 12-6 12H44l-6-12z" fill="#0b6e64"/><text x="51" y="21" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">R</text><path d="M66 17h8" stroke="currentColor" stroke-width="2"/><circle cx="84" cy="17" r="10" fill="#c2501f"/><path d="M94 17h8" stroke="#c2501f" stroke-width="3" stroke-dasharray="3 2"/><circle cx="112" cy="17" r="10" fill="#c2501f"/><path d="M122 17h8" stroke="#c2501f" stroke-width="3" stroke-dasharray="3 2"/><circle cx="140" cy="17" r="9" fill="#c2501f"/></svg>`,
-  gene:`<svg width="64" height="34" viewBox="0 0 64 34" aria-hidden="true"><path d="M4 4c14 6 14 20 28 26S50 24 60 4M4 30c14-6 14-20 28-26s18 6 28 26" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M12 9v16M24 6v22M40 6v22M52 9v16" stroke="#ffb547" stroke-width="3"/></svg>`,
-  body:`<svg width="40" height="36" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21S1 14 1 7a5.5 5.5 0 0 1 11-1 5.5 5.5 0 0 1 11 1c0 7-11 14-11 14z" fill="#e0533d"/></svg>`,
-  forest:`<svg width="40" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-8" stroke="#6b4a32" stroke-width="2.5"/><circle cx="12" cy="9" r="7" fill="#8cc63f"/></svg>`
-};
 
 /* ---------- 画面 ---------- */
 const CELL_UNUSED = `<svg class="cell" viewBox="0 0 200 200" aria-hidden="true"><ellipse cx="110" cy="96" rx="82" ry="70" fill="#1d7a4a" stroke="#46c486" stroke-width="5"/><circle cx="96" cy="88" r="26" fill="#0f4a2c" stroke="#9ee6bd" stroke-width="3"/><circle cx="100" cy="84" r="8" fill="#ffd23f"/><rect x="132" y="104" width="38" height="18" rx="9" fill="#ffd23f" transform="rotate(-20 151 113)"/><path d="M137 112q5-6 10 0t10 0t9 0" stroke="#0f4a2c" stroke-width="2.5" fill="none" transform="rotate(-20 151 113)"/><ellipse cx="72" cy="132" rx="16" ry="9" fill="#46c486"/><circle cx="150" cy="70" r="5" fill="#9ee6bd"/><circle cx="62" cy="62" r="4" fill="#9ee6bd"/><circle cx="128" cy="140" r="4" fill="#9ee6bd"/></svg>`;
@@ -759,32 +787,7 @@ function viewRecord(){
   </div>`;
 }
 
-const SAMPLE_JSON = `{
-  "format": "yontaku/1",
-  "id": "seibutsu-kiso-meneki",
-  "title": "生物基礎 免疫ドリル",
-  "subject": "生物基礎",
-  "description": "免疫のしくみを確認",
-  "theme": "body",
-  "shuffle": true,
-  "questions": [
-    {
-      "id": "m01",
-      "category": "免疫",
-      "question": "抗体を産生する細胞はどれ？",
-      "choices": ["形質細胞", "キラーT細胞", "マクロファージ", "好中球"],
-      "answer": 1,
-      "explanation": "B細胞が分化した形質細胞が抗体をつくる。"
-    }
-  ]
-}`;
-const SAMPLE_CSV = `#タイトル: 生物基礎 免疫ドリル
-#教科: 生物基礎
-#テーマ: body
-カテゴリ,問題,選択肢1,選択肢2,選択肢3,選択肢4,正解,解説
-免疫,抗体を産生する細胞はどれ？,形質細胞,キラーT細胞,マクロファージ,好中球,1,B細胞が分化した形質細胞が抗体をつくる。
-免疫,2回目の侵入で速く強く反応することを何という？,一次応答,二次応答,アレルギー,拒絶反応,2,記憶細胞のはたらきによる。`;
-const ASK = `生物基礎の「体内環境」から、教科書レベルの問題を20問、よんたく形式（yontaku/1）のJSONで作って。解説は1〜2文で。`;
+const SAMPLE_JSON = APP.sampleJSON, SAMPLE_CSV = APP.sampleCSV, ASK = APP.ask;
 
 function viewHelp(){
   return `<div class="band"><h1>使い方</h1><p>解きかた・問題集の追加・フォーマット</p></div>
@@ -804,9 +807,9 @@ function viewHelp(){
       <li>「提出ファイルを作成」で保存し、Teamsの課題に添付して「提出」。</li>
 </ol></div>
     <div class="card"><h3>先生向け：配布から評価まで</h3><ol>
-      <li><b>問題を作る</b>：Claudeに頼むか、下のフォーマットで作成。<code>theme</code> に編（cell / gene / body / forest）を書くと、その編のデザインになります。</li>
-      <li><b>配布する（おすすめ：リンク）</b>：問題集ファイル（.json）を、このアプリと同じGitHubの置き場所にアップロードしておき、<code>アプリのURL?pack=ファイル名</code> のリンクをTeamsに貼ります。例：<code>https://ユーザー名.github.io/yontaku/?pack=seibutsu-kiso-1-1</code>。生徒がタップすると、よんたくが開いて問題集が自動で追加されます。<code>?pack=a,b</code> のようにカンマでつなぐと複数まとめて追加できます。</li>
-      <li><b>配布する（ファイル）</b>：Teamsの課題の「参考資料」に問題集ファイルを添付し、生徒が「問題集」タブから追加する方法もあります。生徒が追加すると、ホームはその編のデザインに切りかわります。</li>
+      <li><b>問題を作る</b>：Claudeに頼むか、下のフォーマットで作成。<code>theme</code> に${APP.unit}ごとのテーマ名を書くと、その${APP.unit}のデザインになります。</li>
+      <li><b>配布する（おすすめ：リンク）</b>：問題集ファイル（.json）を、このアプリと同じGitHubの置き場所にアップロードしておき、<code>アプリのURL?pack=ファイル名</code> のリンクをTeamsに貼ります。例：<code>https://ユーザー名.github.io/${APP.repo}/?pack=${APP.examplePack}</code>。生徒がタップすると、よんたくが開いて問題集が自動で追加されます。<code>?pack=a,b</code> のようにカンマでつなぐと複数まとめて追加できます。</li>
+      <li><b>配布する（ファイル）</b>：Teamsの課題の「参考資料」に問題集ファイルを添付し、生徒が「問題集」タブから追加する方法もあります。生徒が追加すると、ホームはその${APP.unit}のデザインに切りかわります。</li>
       <li><b>生徒が取り組む</b>：生徒は問題集を追加し、全問に何回でも挑戦。</li>
       <li><b>提出を受け取る</b>：生徒は提出ファイル（.txt）を課題に添付して「提出」。</li>
       <li><b>まとめる</b>：提出物をダウンロードし、「提出」タブの<b>先生用：提出物をまとめてExcelに</b>で選ぶ（複数ファイル・zipのままでOK）。一覧を確認して「Excelで出力」。</li></ol>
@@ -824,7 +827,7 @@ function viewHelp(){
         <tr><td>title</td><td>問題集の名前</td></tr>
         <tr><td>subject</td><td>教科名（省略可）</td></tr>
         <tr><td>description</td><td>説明（省略可）</td></tr>
-        <tr><td>theme</td><td>編ごとのデザイン。<code>cell</code>（第1編 生物の特徴）／<code>gene</code>（第2編 遺伝子とそのはたらき）／<code>body</code>（第3編 ヒトのからだの調節）／<code>forest</code>（第4編 生物の多様性と生態系）。同じ編の第1章・第2章は同じ theme にします。省略時は cell</td></tr>
+        <tr><td>theme</td><td>${APP.unit}ごとのデザイン。${THEME_IDS.map(k => `<code>${k}</code>（${esc(THEMES[k].chap)}）`).join('／')}。同じ${APP.unit}の${APP.sub}は同じ theme にします。省略時は ${THEME_IDS[0]}</td></tr>
         <tr><td>passRate</td><td>提出できる正解率（％）。最高得点がこの割合以上になると提出できる。省略時は 60</td></tr>
         <tr><td>shuffle</td><td>選択肢の順番を毎回入れかえるか。true / false（省略時 true）</td></tr>
         <tr><td>questions</td><td>問題のリスト。1問ずつ下の項目を書く</td></tr>
